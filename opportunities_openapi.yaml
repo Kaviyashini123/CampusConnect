@@ -1,0 +1,373 @@
+
+openapi: 3.0.1
+
+info:
+  title: CampusConnect Opportunities API
+  description: |
+    REST API for managing student internship and career opportunities.
+    Supports creating, retrieving, updating, and deleting opportunities,
+    with Microsoft SQL Server database integration.
+  version: 1.0.0
+
+servers:
+  - url: "{server}:{port}/opportunities"
+    variables:
+      server:
+        default: http://localhost
+      port:
+        default: "8080"
+
+paths:
+  /:
+    get:
+      operationId: getAllOpportunities
+      summary: Get all opportunities
+      description: Retrieves all available student opportunities.
+      responses:
+        "200":
+          description: Opportunities retrieved successfully.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Opportunity"
+              example:
+                - id: 2
+                  title: Software Engineering Intern
+                  company: ABC Technologies
+                  category: Internship
+                  location: Dehiwala
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorPayload"
+              example:
+                timestamp: "2026-12-14T18:43:02Z"
+                status: 500
+                reason: Internal Server Error
+                message: An unexpected error occurred while retrieving opportunities.
+                path: /opportunities
+                method: GET
+
+    post:
+      operationId: createOpportunity
+      summary: Create an opportunity
+      description: Creates a new opportunity and returns its database-generated ID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpportunityInput"
+            example:
+              title: AI Engineer Intern
+              company: ABC Technologies
+              category: Internship
+              location: Colombo
+      responses:
+        "201":
+          description: Opportunity created successfully.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateOpportunityResponse"
+              example:
+                message: Opportunity added successfully!
+                opportunity:
+                  id: 7
+                  title: AI Engineer Intern
+                  company: ABC Technologies
+                  category: Internship
+                  location: Colombo
+        "400":
+          description: Invalid opportunity data.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorPayload"
+              example:
+                timestamp: "2026-12-14T18:17:37Z"
+                status: 400
+                reason: Bad Request
+                message: Opportunity fields must not be empty.
+                path: /opportunities
+                method: POST
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorPayload"
+              example:
+                timestamp: "2026-12-14T18:43:02Z"
+                status: 500
+                reason: Internal Server Error
+                message: An unexpected error occurred while creating the opportunity.
+                path: /opportunities
+                method: POST
+
+  /{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Unique opportunity ID.
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+
+    get:
+      operationId: getOpportunityById
+      summary: Get opportunity by ID
+      description: Retrieves a specific opportunity using its unique ID.
+      responses:
+        "200":
+          description: Opportunity retrieved successfully.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Opportunity"
+              example:
+                id: 2
+                title: Software Engineering Intern
+                company: ABC Technologies
+                category: Internship
+                location: Dehiwala
+        "404":
+          description: Opportunity not found.
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorPayload"
+              example:
+                timestamp: "2026-12-14T18:43:02Z"
+                status: 500
+                reason: Internal Server Error
+                message: An unexpected error occurred while retrieving the opportunity.
+                path: /opportunities/2
+                method: GET
+
+    put:
+      operationId: updateOpportunity
+      summary: Update an opportunity
+      description: Updates an existing opportunity.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpportunityInput"
+            example:
+              title: AI Engineer Intern
+              company: ABC Technologies
+              category: Internship
+              location: Colombo
+      responses:
+        "200":
+          description: Opportunity updated successfully.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationResponse"
+              example:
+                message: Opportunity updated successfully!
+                id: 2
+        "400":
+          description: Invalid opportunity data.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorPayload"
+              example:
+                timestamp: "2026-12-14T18:43:02Z"
+                status: 400
+                reason: Bad Request
+                message: Opportunity fields must not be empty.
+                path: /opportunities/2
+                method: PUT
+        "404":
+          description: Opportunity not found.
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorPayload"
+              example:
+                timestamp: "2026-12-14T18:43:02Z"
+                status: 500
+                reason: Internal Server Error
+                message: An unexpected error occurred while updating the opportunity.
+                path: /opportunities/2
+                method: PUT
+
+    delete:
+      operationId: deleteOpportunity
+      summary: Delete an opportunity
+      description: Deletes an existing opportunity using its ID.
+      responses:
+        "200":
+          description: Opportunity deleted successfully.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationResponse"
+              example:
+                message: Opportunity deleted successfully!
+                id: 2
+        "404":
+          description: Opportunity not found.
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorPayload"
+              example:
+                timestamp: "2026-12-14T18:43:02Z"
+                status: 500
+                reason: Internal Server Error
+                message: An unexpected error occurred while deleting the opportunity.
+                path: /opportunities/2
+                method: DELETE
+
+  /db_check:
+    get:
+      operationId: checkDatabaseConnection
+      summary: Check database connection
+      description: Checks connectivity to the Microsoft SQL Server database.
+      responses:
+        "200":
+          description: Database connection status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectionStatus"
+              example:
+                connected: true
+                result: 1
+
+components:
+  schemas:
+    OpportunityInput:
+      type: object
+      required:
+        - title
+        - company
+        - category
+        - location
+      properties:
+        title:
+          type: string
+          example: AI Engineer Intern
+        company:
+          type: string
+          example: ABC Technologies
+        category:
+          type: string
+          example: Internship
+        location:
+          type: string
+          example: Colombo
+      additionalProperties: false
+
+    Opportunity:
+      type: object
+      required:
+        - id
+        - title
+        - company
+        - category
+        - location
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 7
+        title:
+          type: string
+          example: AI Engineer Intern
+        company:
+          type: string
+          example: ABC Technologies
+        category:
+          type: string
+          example: Internship
+        location:
+          type: string
+          example: Colombo
+      additionalProperties: false
+
+    CreateOpportunityResponse:
+      type: object
+      required:
+        - message
+        - opportunity
+      properties:
+        message:
+          type: string
+          example: Opportunity added successfully!
+        opportunity:
+          $ref: "#/components/schemas/Opportunity"
+
+    OperationResponse:
+      type: object
+      required:
+        - message
+        - id
+      properties:
+        message:
+          type: string
+          example: Opportunity updated successfully!
+        id:
+          type: integer
+          format: int64
+          example: 2
+
+    ConnectionStatus:
+      type: object
+      required:
+        - connected
+        - result
+      properties:
+        connected:
+          type: boolean
+          example: true
+        result:
+          type: integer
+          example: 1
+
+    ErrorPayload:
+      type: object
+      required:
+        - timestamp
+        - status
+        - reason
+        - message
+        - path
+        - method
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        status:
+          type: integer
+          example: 400
+        reason:
+          type: string
+          example: Bad Request
+        message:
+          type: string
+          example: Opportunity fields must not be empty.
+        path:
+          type: string
+          example: /opportunities
+        method:
+          type: string
+          example: POST

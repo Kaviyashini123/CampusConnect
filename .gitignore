@@ -1,0 +1,16 @@
+
+# Ballerina build artifacts
+target/
+generated/
+
+# Database credentials
+Config.toml
+
+# Generated OpenAPI service files
+openapi_test/
+
+# Local backup
+opportunities_openapi_backup.yaml
+
+# Logs and temporary files
+*.log
