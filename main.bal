@@ -1,3 +1,4 @@
+
 import ballerina/http;
 import ballerina/sql;
 import ballerinax/mssql;
@@ -13,7 +14,6 @@ final mssql:Client dbClient = check new(
     "CampusConnectDB",
     1433
 );
-    
 
 type Opportunity record {|
     int id?;
@@ -35,134 +35,170 @@ type ConnectionStatus record {
         maxAge: 3600
     }
 }
-
 service /opportunities on new http:Listener(8080) {
 
-   resource function put [int id](@http:Payload Opportunity updatedOpportunity) returns json|http:NotFound|http:BadRequest|error {
-    if updatedOpportunity.title.trim().length() == 0 ||
-   updatedOpportunity.company.trim().length() == 0 ||
-   updatedOpportunity.category.trim().length() == 0 ||
-   updatedOpportunity.location.trim().length() == 0 {
-    return http:BAD_REQUEST;
-}
-   sql:ExecutionResult result = check dbClient->execute(
-        `UPDATE Opportunities
-         SET title = ${updatedOpportunity.title},
-             company = ${updatedOpportunity.company},
-             category = ${updatedOpportunity.category},
-             location = ${updatedOpportunity.location}
-         WHERE id = ${id}`
-    );
+    // UPDATE opportunity
+    resource function put [int id](
+        @http:Payload Opportunity updatedOpportunity
+    ) returns json|http:NotFound|http:BadRequest|error {
 
-    if result.affectedRowCount is int && result.affectedRowCount > 0 {
-        return {
-            message: "Opportunity updated successfully!",
-            id: id
-        };
-    }
+        // Validate ID
+        if id <= 0 {
+            return http:BAD_REQUEST;
+        }
 
-    return http:NOT_FOUND;
-}
+        // Validate input fields
+        if updatedOpportunity.title.trim().length() == 0 ||
+            updatedOpportunity.company.trim().length() == 0 ||
+            updatedOpportunity.category.trim().length() == 0 ||
+            updatedOpportunity.location.trim().length() == 0 {
+            return http:BAD_REQUEST;
+        }
 
-    resource function delete [int id]() returns json|http:NotFound|error {
-    sql:ExecutionResult result = check dbClient->execute(
-        `DELETE FROM Opportunities WHERE id = ${id}`
-    );
-
-    if result.affectedRowCount is int && result.affectedRowCount > 0 {
-        return {
-            message: "Opportunity deleted successfully!",
-            id: id
-        };
-    }
-
-    return http:NOT_FOUND;
-}
-
-    resource function get db_check() returns json {
-    ConnectionStatus|sql:Error result =
-        dbClient->queryRow(`SELECT 1 AS connection_status`, ConnectionStatus);
-
-    if result is sql:Error {
-        return {
-            connected: false
-        };
-    }
-
-    return {
-        connected: true,
-        result: result.connection_status
-    };
-}
-    
-
-resource function post .(@http:Payload Opportunity newOpportunity) returns json|http:BadRequest|error {
-    if newOpportunity.title.trim().length() == 0 ||
-       newOpportunity.company.trim().length() == 0 ||
-       newOpportunity.category.trim().length() == 0 ||
-       newOpportunity.location.trim().length() == 0 {
-        return http:BAD_REQUEST;
-    }
-
-    int generatedId = check dbClient->queryRow(
-        `INSERT INTO Opportunities
-            (title, company, category, location, created_at)
-         OUTPUT INSERTED.id
-         VALUES
-            (${newOpportunity.title}, ${newOpportunity.company},
-             ${newOpportunity.category}, ${newOpportunity.location},
-             SYSDATETIME())`,
-        int
-    );
-
-    Opportunity createdOpportunity = {
-        id: generatedId,
-        title: newOpportunity.title,
-        company: newOpportunity.company,
-        category: newOpportunity.category,
-        location: newOpportunity.location
-    };
-
-    return {
-        message: "Opportunity added successfully!",
-        opportunity: createdOpportunity
-    };
-}
-
-    resource function get [int id]() returns Opportunity|http:NotFound|error {
-    Opportunity|sql:Error result = dbClient->queryRow(
-        `SELECT id, title, company, category, location
-         FROM Opportunities
-         WHERE id = ${id}`,
-        Opportunity
-    );
-
-    if result is sql:NoRowsError {
-    return http:NOT_FOUND;
-}
-
-if result is sql:Error {
-    return result;
-}
-
-    return result;
-}
-
-    resource function get .() returns Opportunity[]|error {
-    stream<Opportunity, sql:Error?> resultStream =
-        dbClient->query(
-            `SELECT id, title, company, category, location FROM Opportunities`
+        sql:ExecutionResult result = check dbClient->execute(
+            `UPDATE Opportunities
+             SET title = ${updatedOpportunity.title},
+                 company = ${updatedOpportunity.company},
+                 category = ${updatedOpportunity.category},
+                 location = ${updatedOpportunity.location}
+             WHERE id = ${id}`
         );
 
-    Opportunity[] results = [];
+        if result.affectedRowCount is int && result.affectedRowCount > 0 {
+            return {
+                message: "Opportunity updated successfully!",
+                id: id
+            };
+        }
 
-    check from Opportunity opportunity in resultStream
-        do {
-            results.push(opportunity);
+        return http:NOT_FOUND;
+    }
+
+    // DELETE opportunity
+    resource function delete [int id]()
+        returns json|http:NotFound|http:BadRequest|error {
+
+        // Validate ID
+        if id <= 0 {
+            return http:BAD_REQUEST;
+        }
+
+        sql:ExecutionResult result = check dbClient->execute(
+            `DELETE FROM Opportunities WHERE id = ${id}`
+        );
+
+        if result.affectedRowCount is int && result.affectedRowCount > 0 {
+            return {
+                message: "Opportunity deleted successfully!",
+                id: id
+            };
+        }
+
+        return http:NOT_FOUND;
+    }
+
+    // DATABASE CONNECTION CHECK
+    resource function get db_check() returns json {
+        ConnectionStatus|sql:Error result =
+            dbClient->queryRow(
+                `SELECT 1 AS connection_status`,
+                ConnectionStatus
+            );
+
+        if result is sql:Error {
+            return {
+                connected: false
+            };
+        }
+
+        return {
+            connected: true,
+            result: result.connection_status
+        };
+    }
+
+    // CREATE opportunity
+    resource function post .(
+        @http:Payload Opportunity newOpportunity
+    ) returns json|http:BadRequest|error {
+
+        // Validate input fields
+        if newOpportunity.title.trim().length() == 0 ||
+            newOpportunity.company.trim().length() == 0 ||
+            newOpportunity.category.trim().length() == 0 ||
+            newOpportunity.location.trim().length() == 0 {
+            return http:BAD_REQUEST;
+        }
+
+        int generatedId = check dbClient->queryRow(
+            `INSERT INTO Opportunities
+                (title, company, category, location, created_at)
+             OUTPUT INSERTED.id
+             VALUES
+                (${newOpportunity.title}, ${newOpportunity.company},
+                 ${newOpportunity.category}, ${newOpportunity.location},
+                 SYSDATETIME())`,
+            int
+        );
+
+        Opportunity createdOpportunity = {
+            id: generatedId,
+            title: newOpportunity.title,
+            company: newOpportunity.company,
+            category: newOpportunity.category,
+            location: newOpportunity.location
         };
 
-    check resultStream.close();
+        return {
+            message: "Opportunity added successfully!",
+            opportunity: createdOpportunity
+        };
+    }
 
-    return results;
-}
+    // GET opportunity by ID
+    resource function get [int id]()
+        returns Opportunity|http:NotFound|http:BadRequest|error {
+
+        // Validate ID
+        if id <= 0 {
+            return http:BAD_REQUEST;
+        }
+
+        Opportunity|sql:Error result = dbClient->queryRow(
+            `SELECT id, title, company, category, location
+             FROM Opportunities
+             WHERE id = ${id}`,
+            Opportunity
+        );
+
+        if result is sql:NoRowsError {
+            return http:NOT_FOUND;
+        }
+
+        if result is sql:Error {
+            return result;
+        }
+
+        return result;
+    }
+
+    // GET all opportunities
+    resource function get .() returns Opportunity[]|error {
+        stream<Opportunity, sql:Error?> resultStream =
+            dbClient->query(
+                `SELECT id, title, company, category, location
+                 FROM Opportunities`
+            );
+
+        Opportunity[] results = [];
+
+        check from Opportunity opportunity in resultStream
+            do {
+                results.push(opportunity);
+            };
+
+        check resultStream.close();
+
+        return results;
+    }
 }

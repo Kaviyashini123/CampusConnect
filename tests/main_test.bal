@@ -368,3 +368,48 @@ function testDeleteNonexistentOpportunity() returns error? {
 
     test:assertEquals(response.statusCode, 404);
 }
+
+// 14. Test GET - Zero ID validation
+@test:Config {}
+function testGetOpportunityWithZeroId() returns error? {
+    http:Client apiClient = check new ("http://localhost:8080");
+
+    http:Response response = check apiClient->get(
+        "/opportunities/0"
+    );
+
+    test:assertEquals(response.statusCode, 400);
+}
+
+// 15. Test PUT - Zero ID validation
+@test:Config {}
+function testUpdateOpportunityWithZeroId() returns error? {
+    http:Client apiClient = check new ("http://localhost:8080");
+
+    json updatedOpportunity = {
+        title: "Updated Test Opportunity",
+        company: "CampusConnect Test",
+        category: "Internship",
+        location: "Colombo"
+    };
+
+    http:Response response = check apiClient->put(
+        "/opportunities/0",
+        updatedOpportunity
+    );
+
+    test:assertEquals(response.statusCode, 400);
+}
+
+// 16. Test DELETE - Zero ID validation
+@test:Config {}
+function testDeleteOpportunityWithZeroId() returns error? {
+    http:Client apiClient = check new ("http://localhost:8080");
+
+    http:Response response = check apiClient->delete(
+        "/opportunities/0"
+    );
+
+    test:assertEquals(response.statusCode, 400);
+}
+
