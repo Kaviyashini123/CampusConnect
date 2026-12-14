@@ -1,6 +1,33 @@
 
+
 import ballerina/test;
 import ballerina/http;
+
+// Helper: Validate standardized API error responses.
+function assertErrorResponse(
+    http:Response response,
+    int expectedStatus,
+    string expectedError,
+    string expectedMessage
+) returns error? {
+
+    test:assertEquals(response.statusCode, expectedStatus);
+
+    json|error payload = response.getJsonPayload();
+    if payload is error {
+        return payload;
+    }
+
+    map<json> errorPayload = check payload.ensureType();
+
+    json actualError = check errorPayload.get("error");
+    json actualMessage = check errorPayload.get("message");
+    json actualStatus = check errorPayload.get("status");
+
+    test:assertEquals(actualError, expectedError);
+    test:assertEquals(actualMessage, expectedMessage);
+    test:assertEquals(actualStatus, expectedStatus);
+}
 
 // 1. Test database connection
 @test:Config {}
@@ -48,7 +75,6 @@ function testGetOpportunityById() returns error? {
         location: "Colombo"
     };
 
-    // Create temporary opportunity
     http:Response createResponse = check apiClient->post(
         "/opportunities",
         newOpportunity
@@ -63,7 +89,6 @@ function testGetOpportunityById() returns error? {
 
     int createdId = check createPayload.opportunity.id.ensureType();
 
-    // Retrieve opportunity
     http:Response getResponse = check apiClient->get(
         string `/opportunities/${createdId}`
     );
@@ -78,7 +103,6 @@ function testGetOpportunityById() returns error? {
     test:assertEquals(getPayload.id, createdId);
     test:assertEquals(getPayload.title, "GET Test Opportunity");
 
-    // Delete temporary opportunity
     http:Response deleteResponse = check apiClient->delete(
         string `/opportunities/${createdId}`
     );
@@ -113,7 +137,6 @@ function testCreateOpportunity() returns error? {
     test:assertEquals(payload.message, "Opportunity added successfully!");
     test:assertEquals(payload.opportunity.title, "Automated Test Intern");
 
-    // Delete created test record
     int createdId = check payload.opportunity.id.ensureType();
 
     http:Response deleteResponse = check apiClient->delete(
@@ -140,7 +163,12 @@ function testCreateOpportunityWithEmptyTitle() returns error? {
         invalidOpportunity
     );
 
-    test:assertEquals(response.statusCode, 400);
+    check assertErrorResponse(
+        response,
+        400,
+        "Bad Request",
+        "All opportunity fields are required."
+    );
 }
 
 // 6. Test PUT - Update opportunity
@@ -155,7 +183,6 @@ function testUpdateOpportunity() returns error? {
         location: "Colombo"
     };
 
-    // Create temporary opportunity
     http:Response createResponse = check apiClient->post(
         "/opportunities",
         newOpportunity
@@ -170,7 +197,6 @@ function testUpdateOpportunity() returns error? {
 
     int createdId = check createPayload.opportunity.id.ensureType();
 
-    // Update temporary opportunity
     json updatedOpportunity = {
         title: "Updated Test Opportunity",
         company: "CampusConnect Test",
@@ -190,10 +216,12 @@ function testUpdateOpportunity() returns error? {
         return updatePayload;
     }
 
-    test:assertEquals(updatePayload.message, "Opportunity updated successfully!");
+    test:assertEquals(
+        updatePayload.message,
+        "Opportunity updated successfully!"
+    );
     test:assertEquals(updatePayload.id, createdId);
 
-    // Delete temporary opportunity
     http:Response deleteResponse = check apiClient->delete(
         string `/opportunities/${createdId}`
     );
@@ -233,7 +261,6 @@ function testDeleteOpportunity() returns error? {
 
     test:assertEquals(deleteResponse.statusCode, 200);
 
-    // Verify deleted opportunity no longer exists
     http:Response getResponse = check apiClient->get(
         string `/opportunities/${createdId}`
     );
@@ -339,9 +366,13 @@ function testUpdateOpportunityWithEmptyTitle() returns error? {
         invalidOpportunity
     );
 
-    test:assertEquals(updateResponse.statusCode, 400);
+    check assertErrorResponse(
+        updateResponse,
+        400,
+        "Bad Request",
+        "All opportunity fields are required."
+    );
 
-    // Clean up test record
     http:Response deleteResponse = check apiClient->delete(
         string `/opportunities/${createdId}`
     );
@@ -356,7 +387,12 @@ function testGetNonexistentOpportunity() returns error? {
 
     http:Response response = check apiClient->get("/opportunities/999999");
 
-    test:assertEquals(response.statusCode, 404);
+    check assertErrorResponse(
+        response,
+        404,
+        "Not Found",
+        "Opportunity not found."
+    );
 }
 
 // 13. Test DELETE - Nonexistent opportunity (404)
@@ -366,7 +402,12 @@ function testDeleteNonexistentOpportunity() returns error? {
 
     http:Response response = check apiClient->delete("/opportunities/999999");
 
-    test:assertEquals(response.statusCode, 404);
+    check assertErrorResponse(
+        response,
+        404,
+        "Not Found",
+        "Opportunity not found."
+    );
 }
 
 // 14. Test GET - Zero ID validation
@@ -374,11 +415,14 @@ function testDeleteNonexistentOpportunity() returns error? {
 function testGetOpportunityWithZeroId() returns error? {
     http:Client apiClient = check new ("http://localhost:8080");
 
-    http:Response response = check apiClient->get(
-        "/opportunities/0"
-    );
+    http:Response response = check apiClient->get("/opportunities/0");
 
-    test:assertEquals(response.statusCode, 400);
+    check assertErrorResponse(
+        response,
+        400,
+        "Bad Request",
+        "Opportunity ID must be greater than zero."
+    );
 }
 
 // 15. Test PUT - Zero ID validation
@@ -398,7 +442,12 @@ function testUpdateOpportunityWithZeroId() returns error? {
         updatedOpportunity
     );
 
-    test:assertEquals(response.statusCode, 400);
+    check assertErrorResponse(
+        response,
+        400,
+        "Bad Request",
+        "Opportunity ID must be greater than zero."
+    );
 }
 
 // 16. Test DELETE - Zero ID validation
@@ -406,10 +455,12 @@ function testUpdateOpportunityWithZeroId() returns error? {
 function testDeleteOpportunityWithZeroId() returns error? {
     http:Client apiClient = check new ("http://localhost:8080");
 
-    http:Response response = check apiClient->delete(
-        "/opportunities/0"
+    http:Response response = check apiClient->delete("/opportunities/0");
+
+    check assertErrorResponse(
+        response,
+        400,
+        "Bad Request",
+        "Opportunity ID must be greater than zero."
     );
-
-    test:assertEquals(response.statusCode, 400);
 }
-

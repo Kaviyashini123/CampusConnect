@@ -1,4 +1,5 @@
 
+
 import ballerina/http;
 import ballerina/sql;
 import ballerinax/mssql;
@@ -27,6 +28,25 @@ type ConnectionStatus record {
     int connection_status;
 };
 
+// STANDARD API ERROR RESPONSE
+function createErrorResponse(
+    int statusCode,
+    string errorName,
+    string message
+) returns http:Response {
+
+    http:Response response = new;
+    response.statusCode = statusCode;
+
+    response.setJsonPayload({
+        "error": errorName,
+        message: message,
+        status: statusCode
+    });
+
+    return response;
+}
+
 @http:ServiceConfig {
     cors: {
         allowOrigins: ["http://localhost:8081"],
@@ -40,11 +60,15 @@ service /opportunities on new http:Listener(8080) {
     // UPDATE opportunity
     resource function put [int id](
         @http:Payload Opportunity updatedOpportunity
-    ) returns json|http:NotFound|http:BadRequest|error {
+    ) returns json|http:Response|error {
 
         // Validate ID
         if id <= 0 {
-            return http:BAD_REQUEST;
+            return createErrorResponse(
+                400,
+                "Bad Request",
+                "Opportunity ID must be greater than zero."
+            );
         }
 
         // Validate input fields
@@ -52,7 +76,12 @@ service /opportunities on new http:Listener(8080) {
             updatedOpportunity.company.trim().length() == 0 ||
             updatedOpportunity.category.trim().length() == 0 ||
             updatedOpportunity.location.trim().length() == 0 {
-            return http:BAD_REQUEST;
+
+            return createErrorResponse(
+                400,
+                "Bad Request",
+                "All opportunity fields are required."
+            );
         }
 
         sql:ExecutionResult result = check dbClient->execute(
@@ -71,16 +100,24 @@ service /opportunities on new http:Listener(8080) {
             };
         }
 
-        return http:NOT_FOUND;
+        return createErrorResponse(
+            404,
+            "Not Found",
+            "Opportunity not found."
+        );
     }
 
     // DELETE opportunity
     resource function delete [int id]()
-        returns json|http:NotFound|http:BadRequest|error {
+        returns json|http:Response|error {
 
         // Validate ID
         if id <= 0 {
-            return http:BAD_REQUEST;
+            return createErrorResponse(
+                400,
+                "Bad Request",
+                "Opportunity ID must be greater than zero."
+            );
         }
 
         sql:ExecutionResult result = check dbClient->execute(
@@ -94,7 +131,11 @@ service /opportunities on new http:Listener(8080) {
             };
         }
 
-        return http:NOT_FOUND;
+        return createErrorResponse(
+            404,
+            "Not Found",
+            "Opportunity not found."
+        );
     }
 
     // DATABASE CONNECTION CHECK
@@ -120,14 +161,19 @@ service /opportunities on new http:Listener(8080) {
     // CREATE opportunity
     resource function post .(
         @http:Payload Opportunity newOpportunity
-    ) returns json|http:BadRequest|error {
+    ) returns json|http:Response|error {
 
         // Validate input fields
         if newOpportunity.title.trim().length() == 0 ||
             newOpportunity.company.trim().length() == 0 ||
             newOpportunity.category.trim().length() == 0 ||
             newOpportunity.location.trim().length() == 0 {
-            return http:BAD_REQUEST;
+
+            return createErrorResponse(
+                400,
+                "Bad Request",
+                "All opportunity fields are required."
+            );
         }
 
         int generatedId = check dbClient->queryRow(
@@ -157,11 +203,15 @@ service /opportunities on new http:Listener(8080) {
 
     // GET opportunity by ID
     resource function get [int id]()
-        returns Opportunity|http:NotFound|http:BadRequest|error {
+        returns Opportunity|http:Response|error {
 
         // Validate ID
         if id <= 0 {
-            return http:BAD_REQUEST;
+            return createErrorResponse(
+                400,
+                "Bad Request",
+                "Opportunity ID must be greater than zero."
+            );
         }
 
         Opportunity|sql:Error result = dbClient->queryRow(
@@ -172,7 +222,11 @@ service /opportunities on new http:Listener(8080) {
         );
 
         if result is sql:NoRowsError {
-            return http:NOT_FOUND;
+            return createErrorResponse(
+                404,
+                "Not Found",
+                "Opportunity not found."
+            );
         }
 
         if result is sql:Error {
