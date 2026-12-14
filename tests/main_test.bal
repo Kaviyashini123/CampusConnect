@@ -1,0 +1,370 @@
+
+import ballerina/test;
+import ballerina/http;
+
+// 1. Test database connection
+@test:Config {}
+function testDatabaseConnection() returns error? {
+    http:Client apiClient = check new ("http://localhost:8080");
+
+    http:Response response = check apiClient->get("/opportunities/db_check");
+
+    test:assertEquals(response.statusCode, 200);
+
+    json|error payload = response.getJsonPayload();
+    if payload is error {
+        return payload;
+    }
+
+    test:assertEquals(payload.connected, true);
+}
+
+// 2. Test GET all opportunities
+@test:Config {}
+function testGetAllOpportunities() returns error? {
+    http:Client apiClient = check new ("http://localhost:8080");
+
+    http:Response response = check apiClient->get("/opportunities");
+
+    test:assertEquals(response.statusCode, 200);
+
+    json|error payload = response.getJsonPayload();
+    if payload is error {
+        return payload;
+    }
+
+    test:assertTrue(payload is json[]);
+}
+
+// 3. Test GET opportunity by ID
+@test:Config {}
+function testGetOpportunityById() returns error? {
+    http:Client apiClient = check new ("http://localhost:8080");
+
+    json newOpportunity = {
+        title: "GET Test Opportunity",
+        company: "CampusConnect Test",
+        category: "Internship",
+        location: "Colombo"
+    };
+
+    // Create temporary opportunity
+    http:Response createResponse = check apiClient->post(
+        "/opportunities",
+        newOpportunity
+    );
+
+    test:assertEquals(createResponse.statusCode, 201);
+
+    json|error createPayload = createResponse.getJsonPayload();
+    if createPayload is error {
+        return createPayload;
+    }
+
+    int createdId = check createPayload.opportunity.id.ensureType();
+
+    // Retrieve opportunity
+    http:Response getResponse = check apiClient->get(
+        string `/opportunities/${createdId}`
+    );
+
+    test:assertEquals(getResponse.statusCode, 200);
+
+    json|error getPayload = getResponse.getJsonPayload();
+    if getPayload is error {
+        return getPayload;
+    }
+
+    test:assertEquals(getPayload.id, createdId);
+    test:assertEquals(getPayload.title, "GET Test Opportunity");
+
+    // Delete temporary opportunity
+    http:Response deleteResponse = check apiClient->delete(
+        string `/opportunities/${createdId}`
+    );
+
+    test:assertEquals(deleteResponse.statusCode, 200);
+}
+
+// 4. Test POST - Create opportunity
+@test:Config {}
+function testCreateOpportunity() returns error? {
+    http:Client apiClient = check new ("http://localhost:8080");
+
+    json newOpportunity = {
+        title: "Automated Test Intern",
+        company: "CampusConnect Test Company",
+        category: "Internship",
+        location: "Colombo"
+    };
+
+    http:Response response = check apiClient->post(
+        "/opportunities",
+        newOpportunity
+    );
+
+    test:assertEquals(response.statusCode, 201);
+
+    json|error payload = response.getJsonPayload();
+    if payload is error {
+        return payload;
+    }
+
+    test:assertEquals(payload.message, "Opportunity added successfully!");
+    test:assertEquals(payload.opportunity.title, "Automated Test Intern");
+
+    // Delete created test record
+    int createdId = check payload.opportunity.id.ensureType();
+
+    http:Response deleteResponse = check apiClient->delete(
+        string `/opportunities/${createdId}`
+    );
+
+    test:assertEquals(deleteResponse.statusCode, 200);
+}
+
+// 5. Test POST validation - Empty title
+@test:Config {}
+function testCreateOpportunityWithEmptyTitle() returns error? {
+    http:Client apiClient = check new ("http://localhost:8080");
+
+    json invalidOpportunity = {
+        title: "",
+        company: "Test Company",
+        category: "Internship",
+        location: "Colombo"
+    };
+
+    http:Response response = check apiClient->post(
+        "/opportunities",
+        invalidOpportunity
+    );
+
+    test:assertEquals(response.statusCode, 400);
+}
+
+// 6. Test PUT - Update opportunity
+@test:Config {}
+function testUpdateOpportunity() returns error? {
+    http:Client apiClient = check new ("http://localhost:8080");
+
+    json newOpportunity = {
+        title: "Original Test Opportunity",
+        company: "CampusConnect Test",
+        category: "Internship",
+        location: "Colombo"
+    };
+
+    // Create temporary opportunity
+    http:Response createResponse = check apiClient->post(
+        "/opportunities",
+        newOpportunity
+    );
+
+    test:assertEquals(createResponse.statusCode, 201);
+
+    json|error createPayload = createResponse.getJsonPayload();
+    if createPayload is error {
+        return createPayload;
+    }
+
+    int createdId = check createPayload.opportunity.id.ensureType();
+
+    // Update temporary opportunity
+    json updatedOpportunity = {
+        title: "Updated Test Opportunity",
+        company: "CampusConnect Test",
+        category: "Internship",
+        location: "Dehiwala"
+    };
+
+    http:Response updateResponse = check apiClient->put(
+        string `/opportunities/${createdId}`,
+        updatedOpportunity
+    );
+
+    test:assertEquals(updateResponse.statusCode, 200);
+
+    json|error updatePayload = updateResponse.getJsonPayload();
+    if updatePayload is error {
+        return updatePayload;
+    }
+
+    test:assertEquals(updatePayload.message, "Opportunity updated successfully!");
+    test:assertEquals(updatePayload.id, createdId);
+
+    // Delete temporary opportunity
+    http:Response deleteResponse = check apiClient->delete(
+        string `/opportunities/${createdId}`
+    );
+
+    test:assertEquals(deleteResponse.statusCode, 200);
+}
+
+// 7. Test DELETE - Create and delete temporary opportunity
+@test:Config {}
+function testDeleteOpportunity() returns error? {
+    http:Client apiClient = check new ("http://localhost:8080");
+
+    json newOpportunity = {
+        title: "Temporary Delete Test",
+        company: "CampusConnect Test",
+        category: "Internship",
+        location: "Colombo"
+    };
+
+    http:Response createResponse = check apiClient->post(
+        "/opportunities",
+        newOpportunity
+    );
+
+    test:assertEquals(createResponse.statusCode, 201);
+
+    json|error createPayload = createResponse.getJsonPayload();
+    if createPayload is error {
+        return createPayload;
+    }
+
+    int createdId = check createPayload.opportunity.id.ensureType();
+
+    http:Response deleteResponse = check apiClient->delete(
+        string `/opportunities/${createdId}`
+    );
+
+    test:assertEquals(deleteResponse.statusCode, 200);
+
+    // Verify deleted opportunity no longer exists
+    http:Response getResponse = check apiClient->get(
+        string `/opportunities/${createdId}`
+    );
+
+    test:assertEquals(getResponse.statusCode, 404);
+}
+
+// 8. Test POST validation - Empty company
+@test:Config {}
+function testCreateOpportunityWithEmptyCompany() returns error? {
+    http:Client apiClient = check new ("http://localhost:8080");
+
+    json invalidOpportunity = {
+        title: "Test Intern",
+        company: "",
+        category: "Internship",
+        location: "Colombo"
+    };
+
+    http:Response response = check apiClient->post(
+        "/opportunities",
+        invalidOpportunity
+    );
+
+    test:assertEquals(response.statusCode, 400);
+}
+
+// 9. Test POST validation - Empty category
+@test:Config {}
+function testCreateOpportunityWithEmptyCategory() returns error? {
+    http:Client apiClient = check new ("http://localhost:8080");
+
+    json invalidOpportunity = {
+        title: "Test Intern",
+        company: "Test Company",
+        category: "",
+        location: "Colombo"
+    };
+
+    http:Response response = check apiClient->post(
+        "/opportunities",
+        invalidOpportunity
+    );
+
+    test:assertEquals(response.statusCode, 400);
+}
+
+// 10. Test POST validation - Empty location
+@test:Config {}
+function testCreateOpportunityWithEmptyLocation() returns error? {
+    http:Client apiClient = check new ("http://localhost:8080");
+
+    json invalidOpportunity = {
+        title: "Test Intern",
+        company: "Test Company",
+        category: "Internship",
+        location: ""
+    };
+
+    http:Response response = check apiClient->post(
+        "/opportunities",
+        invalidOpportunity
+    );
+
+    test:assertEquals(response.statusCode, 400);
+}
+
+// 11. Test PUT validation - Empty title
+@test:Config {}
+function testUpdateOpportunityWithEmptyTitle() returns error? {
+    http:Client apiClient = check new ("http://localhost:8080");
+
+    json newOpportunity = {
+        title: "Original Test Opportunity",
+        company: "CampusConnect Test",
+        category: "Internship",
+        location: "Colombo"
+    };
+
+    http:Response createResponse = check apiClient->post(
+        "/opportunities",
+        newOpportunity
+    );
+
+    test:assertEquals(createResponse.statusCode, 201);
+
+    json|error createPayload = createResponse.getJsonPayload();
+    if createPayload is error {
+        return createPayload;
+    }
+
+    int createdId = check createPayload.opportunity.id.ensureType();
+
+    json invalidOpportunity = {
+        title: "",
+        company: "CampusConnect Test",
+        category: "Internship",
+        location: "Colombo"
+    };
+
+    http:Response updateResponse = check apiClient->put(
+        string `/opportunities/${createdId}`,
+        invalidOpportunity
+    );
+
+    test:assertEquals(updateResponse.statusCode, 400);
+
+    // Clean up test record
+    http:Response deleteResponse = check apiClient->delete(
+        string `/opportunities/${createdId}`
+    );
+
+    test:assertEquals(deleteResponse.statusCode, 200);
+}
+
+// 12. Test GET - Nonexistent opportunity (404)
+@test:Config {}
+function testGetNonexistentOpportunity() returns error? {
+    http:Client apiClient = check new ("http://localhost:8080");
+
+    http:Response response = check apiClient->get("/opportunities/999999");
+
+    test:assertEquals(response.statusCode, 404);
+}
+
+// 13. Test DELETE - Nonexistent opportunity (404)
+@test:Config {}
+function testDeleteNonexistentOpportunity() returns error? {
+    http:Client apiClient = check new ("http://localhost:8080");
+
+    http:Response response = check apiClient->delete("/opportunities/999999");
+
+    test:assertEquals(response.statusCode, 404);
+}
